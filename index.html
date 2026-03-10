@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>notes</title>
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html, body {
+            height: 100%;
+            background: #000;
+            font-family: -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        /* ── Lock screen ── */
+        #lockscreen {
+            position: fixed; inset: 0; z-index: 100;
+            background: #000;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 0.8rem;
+            transition: opacity 0.6s ease;
+        }
+        #lockscreen.hide { opacity: 0; pointer-events: none; }
+
+        .lock-time {
+            font-size: clamp(4rem, 18vw, 6rem);
+            font-weight: 200; letter-spacing: -0.02em;
+            color: #fff; line-height: 1;
+        }
+        .lock-date {
+            font-size: 1rem; color: rgba(255,255,255,0.6);
+            font-weight: 400; letter-spacing: 0.02em;
+        }
+        .lock-notif {
+            margin-top: 1.5rem;
+            background: rgba(255,255,255,0.12);
+            backdrop-filter: blur(20px);
+            border-radius: 16px;
+            padding: 12px 16px;
+            width: 320px; max-width: 90vw;
+            display: flex; align-items: flex-start; gap: 10px;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        .lock-notif-icon {
+            width: 32px; height: 32px; border-radius: 8px;
+            background: linear-gradient(135deg, #FFD60A, #FF9F0A);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.1rem; flex-shrink: 0;
+        }
+        .lock-notif-body { flex: 1; }
+        .lock-notif-app {
+            font-size: 0.7rem; color: rgba(255,255,255,0.45);
+            text-transform: uppercase; letter-spacing: 0.08em;
+            margin-bottom: 2px;
+        }
+        .lock-notif-title {
+            font-size: 0.88rem; font-weight: 600; color: #fff;
+            margin-bottom: 2px;
+        }
+        .lock-notif-preview {
+            font-size: 0.82rem; color: rgba(255,255,255,0.55);
+            line-height: 1.4;
+        }
+        .lock-hint {
+            margin-top: 2rem;
+            font-size: 0.72rem; color: rgba(255,255,255,0.25);
+            letter-spacing: 0.1em; text-transform: uppercase;
+            animation: hintPulse 2s ease-in-out infinite;
+        }
+        @keyframes hintPulse { 0%,100%{opacity:0.25} 50%{opacity:0.6} }
+
+        /* ── Notes app ── */
+        #notesapp {
+            position: fixed; inset: 0;
+            background: #1c1c1e;
+            display: flex; flex-direction: column;
+            opacity: 0; transition: opacity 0.5s ease;
+            pointer-events: none;
+        }
+        #notesapp.show { opacity: 1; pointer-events: all; }
+
+        /* Status bar */
+        .status-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 14px 20px 4px;
+            font-size: 0.78rem; font-weight: 600;
+            flex-shrink: 0;
+        }
+        .status-time { font-size: 0.88rem; font-weight: 600; }
+        .status-icons { display: flex; gap: 6px; align-items: center; font-size: 0.75rem; }
+
+        /* Nav bar */
+        .notes-nav {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 4px 16px 8px;
+            flex-shrink: 0;
+        }
+        .nav-back {
+            color: #FFD60A; font-size: 0.92rem;
+            display: flex; align-items: center; gap: 4px;
+        }
+        .nav-back::before { content: '‹'; font-size: 1.4rem; line-height: 1; }
+        .nav-title {
+            font-size: 0.88rem; font-weight: 500;
+            color: rgba(255,255,255,0.5);
+        }
+        .nav-more { color: #FFD60A; font-size: 1.2rem; }
+
+        /* Note header */
+        .note-header {
+            padding: 8px 20px 0;
+            flex-shrink: 0;
+        }
+        .note-title-main {
+            font-size: clamp(1.5rem, 6vw, 1.9rem);
+            font-weight: 700; color: #fff;
+            line-height: 1.2; margin-bottom: 4px;
+        }
+        .note-meta {
+            font-size: 0.75rem; color: rgba(255,255,255,0.3);
+            margin-bottom: 12px;
+        }
+        .note-divider {
+            height: 0.5px; background: rgba(255,255,255,0.1);
+            margin: 0 0 0;
+        }
+
+        /* Scrollable note body */
+        .note-body {
+            flex: 1; overflow-y: auto; overflow-x: hidden;
+            padding: 16px 20px 100px;
+            scroll-behavior: smooth;
+        }
+        .note-body::-webkit-scrollbar { display: none; }
+
+        /* Each note entry */
+        .note-entry {
+            margin-bottom: 28px;
+            opacity: 0; transform: translateY(10px);
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        .note-entry.show { opacity: 1; transform: translateY(0); }
+
+        .note-timestamp {
+            font-size: 0.68rem; color: rgba(255,255,255,0.2);
+            margin-bottom: 5px; letter-spacing: 0.04em;
+        }
+
+        .note-text {
+            font-size: clamp(0.92rem, 3.2vw, 1rem);
+            line-height: 1.75;
+            color: rgba(255,255,255,0.88);
+            font-weight: 400;
+        }
+
+        /* Highlighted words */
+        .note-text em {
+            font-style: normal;
+            color: #FFD60A;
+        }
+
+        /* Special entries */
+        .note-entry.starred .note-text {
+            color: #fff;
+            font-size: clamp(0.96rem, 3.4vw, 1.05rem);
+        }
+        .note-entry.starred .note-timestamp::before {
+            content: '⭐ ';
+        }
+
+        /* Final signature entry */
+        .note-final {
+            margin-top: 2rem; text-align: center;
+            opacity: 0; transition: opacity 0.8s ease;
+            padding-bottom: 2rem;
+        }
+        .note-final.show { opacity: 1; }
+        .note-final-line {
+            height: 0.5px; background: rgba(255,255,255,0.08);
+            margin-bottom: 1.5rem;
+        }
+        .note-final-sig {
+            font-family: 'Great Vibes', cursive;
+            font-size: clamp(2rem, 8vw, 3rem);
+            color: #FFD60A;
+            text-shadow: 0 0 20px rgba(255,214,10,0.3);
+        }
+        .note-final-sub {
+            font-size: 0.72rem; color: rgba(255,255,255,0.2);
+            margin-top: 0.5rem; letter-spacing: 0.1em;
+        }
+
+        /* Bottom toolbar */
+        .notes-toolbar {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            background: rgba(28,28,30,0.95);
+            backdrop-filter: blur(20px);
+            border-top: 0.5px solid rgba(255,255,255,0.08);
+            padding: 12px 24px;
+            padding-bottom: env(safe-area-inset-bottom, 12px);
+            display: flex; align-items: center; justify-content: space-between;
+            flex-shrink: 0;
+        }
+        .toolbar-icon { font-size: 1.2rem; opacity: 0.5; }
+        .toolbar-compose {
+            width: 36px; height: 36px; border-radius: 50%;
+            background: #FFD60A;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.1rem;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Lock screen -->
+<div id="lockscreen" onclick="unlockPhone()">
+    <div class="lock-time" id="lockTime">2:17</div>
+    <div class="lock-date" id="lockDate">Wednesday, March 27</div>
+
+    <div class="lock-notif">
+        <div class="lock-notif-icon">📝</div>
+        <div class="lock-notif-body">
+            <div class="lock-notif-app">Notes · now</div>
+            <div class="lock-notif-title">2am thoughts</div>
+            <div class="lock-notif-preview">she brought choki choki again today without me asking. i don't deserve her...</div>
+        </div>
+    </div>
+
+    <div class="lock-hint">tap to open</div>
+</div>
+
+<!-- Notes App -->
+<div id="notesapp">
+
+    <div class="status-bar">
+        <span class="status-time" id="appTime">2:17</span>
+        <div class="status-icons">
+            <span>●●●●</span>
+            <span>WiFi</span>
+            <span>🔋</span>
+        </div>
+    </div>
+
+    <div class="notes-nav">
+        <div class="nav-back">Notes</div>
+        <div class="nav-title">1 of 1</div>
+        <div class="nav-more">···</div>
+    </div>
+
+    <div class="note-header">
+        <div class="note-title-main">2am thoughts</div>
+        <div class="note-meta" id="noteMeta">27 March 2025 · 2:17 AM · 10 notes</div>
+        <div class="note-divider"></div>
+    </div>
+
+    <div class="note-body" id="noteBody">
+        <!-- entries injected by JS -->
+    </div>
+
+    <div class="notes-toolbar">
+        <span class="toolbar-icon">📁</span>
+        <span class="toolbar-icon">🔗</span>
+        <div class="toolbar-compose">✏️</div>
+    </div>
+
+</div>
+
+<script>
+    // Set live clock
+    function setTime() {
+        const now = new Date();
+        const h = now.getHours();
+        const m = String(now.getMinutes()).padStart(2,'0');
+        const timeStr = `${h}:${m}`;
+        document.getElementById('lockTime').textContent = timeStr;
+        document.getElementById('appTime').textContent = timeStr;
+    }
+    setTime();
+    setInterval(setTime, 30000);
+
+    // Notes data
+    const NOTES = [
+        {
+            time: '2:03 AM',
+            text: 'she remembered something I mentioned weeks ago like it was nothing. I hadn\'t even remembered it myself. she thinks about me more than I realise and that fact lives in my head rent free at 2am.',
+            starred: false
+        },
+        {
+            time: '2:07 AM',
+            text: 'her eyes do this thing where they go all big and soft when she looks at me and i genuinely forget how to speak like a normal person',
+            starred: false
+        },
+        {
+            time: '2:09 AM',
+            text: '2am and i\'m thinking about the way she rests her head on my shoulder like she\'s done it a thousand times before. maybe she has. maybe we have.',
+            starred: true
+        },
+        {
+            time: '2:11 AM',
+            text: 'i tried to find something wrong with her today. spent like 10 minutes. gave up. filed under: impossible.',
+            starred: false
+        },
+        {
+            time: '2:12 AM',
+            text: 'she\'s asleep right now probably and somehow that\'s still my favourite version of her. actually no. every version is.',
+            starred: false
+        },
+        {
+            time: '2:13 AM',
+            text: 'the weeknd brought us together. i owe that man everything. i should send him a thank you note.',
+            starred: false
+        },
+        {
+            time: '2:14 AM',
+            text: 'i keep waiting for the part where this starts feeling normal. it doesn\'t. she still feels like something i don\'t fully deserve.',
+            starred: true
+        },
+        {
+            time: '2:15 AM',
+            text: 'she thinks she\'s just existing. she has no idea she\'s the reason my whole day feels different.',
+            starred: false
+        },
+        {
+            time: '2:16 AM',
+            text: 'before her, i used to be okay with just getting through the day. now i actually want to be better. not for anyone. just because she makes me feel like i\'m worth something. that\'s not small. that\'s everything.',
+            starred: true
+        },
+        {
+            time: '2:17 AM',
+            text: 'it\'s 2am and i\'m writing notes about a girl who puts her leg on my thighs like it\'s the most natural thing. it is. she is. she just is.',
+            starred: true
+        },
+    ];
+
+    function unlockPhone() {
+        document.getElementById('lockscreen').classList.add('hide');
+        const app = document.getElementById('notesapp');
+        setTimeout(() => {
+            app.classList.add('show');
+            loadNotes();
+        }, 400);
+    }
+
+    function loadNotes() {
+        const body = document.getElementById('noteBody');
+
+        NOTES.forEach((note, i) => {
+            setTimeout(() => {
+                const entry = document.createElement('div');
+                entry.className = `note-entry${note.starred ? ' starred' : ''}`;
+
+                entry.innerHTML = `
+                    <div class="note-timestamp">${note.time}</div>
+                    <div class="note-text">${note.text}</div>
+                `;
+                body.appendChild(entry);
+
+                requestAnimationFrame(() => {
+                    entry.classList.add('show');
+                    body.scrollTop = body.scrollHeight;
+                });
+
+                // Show signature after last note
+                if (i === NOTES.length - 1) {
+                    setTimeout(() => {
+                        const sig = document.createElement('div');
+                        sig.className = 'note-final';
+                        sig.innerHTML = `
+                            <div class="note-final-line"></div>
+                            <div class="note-final-sig">yours, Ranjeet</div>
+                            <div class="note-final-sub">written at 2am · every night</div>
+                        `;
+                        body.appendChild(sig);
+                        requestAnimationFrame(() => {
+                            sig.classList.add('show');
+                            body.scrollTop = body.scrollHeight;
+                        });
+                    }, 800);
+                }
+
+            }, i * 600);
+        });
+    }
+</script>
+</body>
+</html>
